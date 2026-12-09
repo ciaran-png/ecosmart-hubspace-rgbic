@@ -135,7 +135,7 @@ def main() -> int:
         print("note: no --private-values file given; only the generic patterns are checked", file=sys.stderr)
 
     for p in sorted(ROOT.rglob("*")):
-        if p.is_dir() or p.name == ".DS_Store" or "__pycache__" in p.parts:
+        if p.is_dir() or p.name == ".DS_Store" or "__pycache__" in p.parts or ".git" in p.parts:
             continue
         checked += 1
         suf = p.suffix.lower()
