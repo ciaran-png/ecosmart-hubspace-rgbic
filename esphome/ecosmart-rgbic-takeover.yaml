@@ -1,0 +1,220 @@
+# EcoSmart Hubspace RGBIC strip (AL-TP-RGBICTW-1 / AL-HSTL-RGBICTW): drive the strip's LED-driver chip from an ESP32
+# running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: hardware-verified (RGB + Warm/Cool White).
+#
+# The link (docs/01-HARDWARE-TEARDOWN.md section 9): 115200 8N1 on U2 Pad 6 (through R10), frames
+#   AF | 01 | len16 (big-endian) | 00 | len bytes | XOR of every byte before
+# payload = 20 records of 6 bytes: segment, R, G, B, warm_white (p[4]), cool_white (p[5]).
+# The driver answers every frame with AF 02 00 00 00 AD on the line through R13.
+#
+# Hookup (soldered & verified 12/8/2026): ESP32 GND to controller header GND hole (#6); header RST hole (#1) to GND
+# (holds the Afero radio in reset); ESP32 GPIO25 (via 1 kOhm series resistor) to U2 module Pad 6. GPIO26 optionally reads
+# the Pad 6 side back. Nothing is sent until the "Drive strip" switch is on.
+
+esphome:
+  name: ecosmart-strip
+  friendly_name: EcoSmart Strip
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+sensor:
+  - platform: template
+    id: sniff_rate
+    name: "Link sniff bytes per second"
+    update_interval: never
+    accuracy_decimals: 0
+  - platform: template
+    id: ack_rate
+    name: "Link acks per second"
+    update_interval: never
+    accuracy_decimals: 0
+  - platform: template
+    id: sent_rate
+    name: "Frames sent per second"
+    update_interval: never
+    accuracy_decimals: 0
+
+# ---------------- strip takeover ----------------
+globals:
+  - id: v_r
+    type: float
+    initial_value: "0"
+  - id: v_g
+    type: float
+    initial_value: "0"
+  - id: v_b
+    type: float
+    initial_value: "0"
+  - id: v_cw
+    type: float
+    initial_value: "0"
+  - id: v_ww
+    type: float
+    initial_value: "0"
+  - id: drive_on
+    type: bool
+    initial_value: "false"
+  - id: rainbow_on
+    type: bool
+    initial_value: "false"
+  - id: frames_sent
+    type: uint32_t
+    initial_value: "0"
+  - id: tx_od
+    type: bool
+    initial_value: "false"
+
+uart:
+  - id: link_tx
+    tx_pin:
+      number: GPIO25
+      drive_strength: 10mA
+    baud_rate: 115200
+  - id: link_sniff
+    rx_pin: GPIO26
+    baud_rate: 115200
+    rx_buffer_size: 2048
+
+output:
+  - platform: template
+    id: out_r
+    type: float
+    write_action:
+      - lambda: id(v_r) = state;
+  - platform: template
+    id: out_g
+    type: float
+    write_action:
+      - lambda: id(v_g) = state;
+  - platform: template
+    id: out_b
+    type: float
+    write_action:
+      - lambda: id(v_b) = state;
+  - platform: template
+    id: out_cw
+    type: float
+    write_action:
+      - lambda: id(v_cw) = state;
+  - platform: template
+    id: out_ww
+    type: float
+    write_action:
+      - lambda: id(v_ww) = state;
+
+light:
+  - platform: rgbww
+    id: strip_local
+    name: "Strip (local)"
+    red: out_r
+    green: out_g
+    blue: out_b
+    cold_white: out_cw
+    warm_white: out_ww
+    cold_white_color_temperature: 6500 K
+    warm_white_color_temperature: 2700 K
+    constant_brightness: true
+    color_interlock: true
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: ALWAYS_OFF
+
+switch:
+  - platform: template
+    name: "Drive strip"
+    id: sw_drive
+    restore_mode: ALWAYS_OFF
+    lambda: return id(drive_on);
+    turn_on_action:
+      - lambda: id(drive_on) = true;
+    turn_off_action:
+      - lambda: id(drive_on) = false;
+  - platform: template
+    name: "TX open-drain"
+    id: sw_tx_od
+    restore_mode: ALWAYS_OFF
+    lambda: return id(tx_od);
+    turn_on_action:
+      - lambda: |-
+          id(tx_od) = true;
+          ESP_LOGW("takeover", "open-drain not supported in this build");
+    turn_off_action:
+      - lambda: |-
+          id(tx_od) = false;
+          ESP_LOGI("takeover", "push-pull");
+  - platform: template
+    name: "Segment rainbow"
+    id: sw_rainbow
+    restore_mode: ALWAYS_OFF
+    lambda: return id(rainbow_on);
+    turn_on_action:
+      - lambda: id(rainbow_on) = true;
+    turn_off_action:
+      - lambda: id(rainbow_on) = false;
+
+interval:
+  # Send one full 20-segment frame every 40 ms while "Drive strip" is on.
+  - interval: 25ms
+    then:
+      - lambda: |-
+          if (!id(drive_on)) return;
+          uint8_t buf[126];
+          buf[0] = 0xAF; buf[1] = 0x01; buf[2] = 0x00; buf[3] = 120; buf[4] = 0x00;
+          const float t = millis() / 1000.0f;
+          for (int s = 0; s < 20; s++) {
+            float rf, gf, bf, wa, wb;
+            if (id(rainbow_on)) {
+              float h = fmodf(t * 90.0f + s * 18.0f, 360.0f);
+              float x = 1.0f - fabsf(fmodf(h / 60.0f, 2.0f) - 1.0f);
+              rf = gf = bf = 0.0f;
+              if (h < 60) { rf = 1; gf = x; } else if (h < 120) { rf = x; gf = 1; }
+              else if (h < 180) { gf = 1; bf = x; } else if (h < 240) { gf = x; bf = 1; }
+              else if (h < 300) { rf = x; bf = 1; } else { rf = 1; bf = x; }
+              rf *= 0.6f; gf *= 0.6f; bf *= 0.6f; wa = 0; wb = 0;
+            } else {
+              rf = id(v_r); gf = id(v_g); bf = id(v_b); wa = id(v_ww); wb = id(v_cw);
+            }
+            uint8_t *p = &buf[5 + s * 6];
+            p[0] = s;
+            p[1] = (uint8_t) lroundf(rf * 255.0f);
+            p[2] = (uint8_t) lroundf(gf * 255.0f);
+            p[3] = (uint8_t) lroundf(bf * 255.0f);
+            p[4] = (uint8_t) lroundf(wa * 255.0f);
+            p[5] = (uint8_t) lroundf(wb * 255.0f);
+          }
+          uint8_t x = 0;
+          for (int i = 0; i < 125; i++) x ^= buf[i];
+          buf[125] = x;
+          id(link_tx).write_array(buf, 126);
+          id(frames_sent) += 1;
+  # Listen-only: count what arrives on GPIO16 each second and log the first bytes.
+  - interval: 1s
+    then:
+      - lambda: |-
+          // 6:10 PM: no per-byte logging any more (it slowed the loop and made frames uneven: red/white flicker).
+          int n = 0, acks = 0; uint8_t c = 0, prev = 0;
+          while (id(link_sniff).available()) {
+            id(link_sniff).read_byte(&c);
+            if (prev == 0xAF && c == 0x02) acks++;
+            prev = c; n++;
+          }
+          id(sniff_rate).publish_state(n);
+          id(ack_rate).publish_state(acks);
+          id(sent_rate).publish_state(id(frames_sent));
+          id(frames_sent) = 0;

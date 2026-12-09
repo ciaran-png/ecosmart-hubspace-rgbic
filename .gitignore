@@ -1,0 +1,18 @@
+# Never commit captures, firmware dumps or secrets
+*.bin
+*.elf
+*.hex
+*.pem
+*.crt
+*.key
+*.ndjson
+*capture*/
+session.json
+*secret*
+!scripts/audit_no_secrets.py
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+*.zip
+PACKAGE.html
