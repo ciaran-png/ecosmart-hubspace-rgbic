@@ -1,18 +1,54 @@
 # EcoSmart Hubspace RGBIC strip (AL-TP-RGBICTW-1 / AL-HSTL-RGBICTW): drive the strip's LED-driver chip from an ESP32
-# running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: hardware-verified (RGB + Warm/Cool White).
+# running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: link hardware-verified (RGB + Warm/Cool
+# White, one at a time). The full-control light, zones and effects below compile; first live run pending.
 #
 # The link (docs/01-HARDWARE-TEARDOWN.md section 9): 115200 8N1 on U2 Pad 6 (through R10), frames
 #   AF | 01 | len16 (big-endian) | 00 | len bytes | XOR of every byte before
 # payload = 20 records of 6 bytes: segment, R, G, B, warm_white (p[4]), cool_white (p[5]).
 # The driver answers every frame with AF 02 00 00 00 AD on the line through R13.
 #
-# Hookup (soldered & verified 12/8/2026): ESP32 GND to controller header GND hole (#6); header RST hole (#1) to GND
+# Hookup (soldered and verified 12/8/2026): ESP32 GND to controller header GND hole (#6); header RST hole (#1) to GND
 # (holds the Afero radio in reset); ESP32 GPIO25 (via 1 kOhm series resistor) to U2 module Pad 6. GPIO26 optionally reads
 # the Pad 6 side back. Nothing is sent until the "Drive strip" switch is on.
+#
+# The strip is a 20-segment addressable light (local component components/ecosmart_rgbic, frames on a 25 ms timer),
+# with effects, a separate white light, four zone lights and an effect speed number. See the README for the entities.
+# RGB and white together: the bench verified colour with both whites off, and white with RGB off, never both at once.
+# So colour and white are kept apart by default. The "Mix white with colour" switch lifts that rule.
+# Boot: the lights restore their last state (default off). "Drive strip" always starts off, so after a reboot or
+# power cut nothing is sent until it is turned on.
+substitutions:
+  device_name: ecosmart-strip
+  friendly_name: EcoSmart Strip
 
 esphome:
-  name: ecosmart-strip
-  friendly_name: EcoSmart Strip
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  on_boot:
+    # Priority 600: right after every light has set up (lights are 799) and before Wi-Fi, so the repaint and
+    # the cross-light rules do not depend on the network.
+    - priority: 600
+      then:
+        - lambda: |-
+            // The zone lights start off, and an off zone paints its five segments black while it sets up.
+            // That runs after "Strip (local)" restored itself, so paint the main light's colour back once.
+            // A running effect repaints by itself and is left alone.
+            id(strip_drv)->update_state(id(strip_local));
+            id(strip_drv)->schedule_show();
+            id(strip_ready) = true;
+        # With mixing off, colour and white never come back on together.
+        - script.execute: keep_apart
+    - priority: -100
+      then:
+        - lambda: |-
+            // No pin calls here: gpio_set_direction() cuts the UART TX signal off the pin (doc 04).
+            ESP_LOGI("takeover", "GPIO25 push-pull (UART driver)");
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [ ecosmart_rgbic ]
 
 esp32:
   board: esp32dev
@@ -52,31 +88,16 @@ sensor:
 
 # ---------------- strip takeover ----------------
 globals:
-  - id: v_r
-    type: float
-    initial_value: "0"
-  - id: v_g
-    type: float
-    initial_value: "0"
-  - id: v_b
-    type: float
-    initial_value: "0"
-  - id: v_cw
-    type: float
-    initial_value: "0"
-  - id: v_ww
-    type: float
-    initial_value: "0"
-  - id: drive_on
-    type: bool
-    initial_value: "false"
-  - id: rainbow_on
-    type: bool
-    initial_value: "false"
-  - id: frames_sent
-    type: uint32_t
-    initial_value: "0"
   - id: tx_od
+    type: bool
+    initial_value: "false"
+  # Effect speed as a factor: 1.0 at speed 50, 0.25 at 0, 4.0 at 100. Set by the "Effect speed" number.
+  - id: fx_k
+    type: float
+    initial_value: "1.0"
+  # False until every light is set up. Restores at boot fire the turn-on triggers before the zones exist,
+  # and a zone touched before its own setup would crash. So the cross-light rules wait for this.
+  - id: strip_ready
     type: bool
     initial_value: "false"
 
@@ -92,63 +113,324 @@ uart:
     rx_buffer_size: 2048
 
 output:
-  - platform: template
-    id: out_r
-    type: float
-    write_action:
-      - lambda: id(v_r) = state;
-  - platform: template
-    id: out_g
-    type: float
-    write_action:
-      - lambda: id(v_g) = state;
-  - platform: template
-    id: out_b
-    type: float
-    write_action:
-      - lambda: id(v_b) = state;
+  # The two white rails are global on the strip. These feed the white bytes of every record.
   - platform: template
     id: out_cw
     type: float
     write_action:
-      - lambda: id(v_cw) = state;
+      - lambda: id(strip_drv).set_cool_white(state);
   - platform: template
     id: out_ww
     type: float
     write_action:
-      - lambda: id(v_ww) = state;
+      - lambda: id(strip_drv).set_warm_white(state);
 
 light:
-  - platform: rgbww
+  # The whole strip, 20 segments. Same name as before, so the entity id stays light.strip_ear_strip_local.
+  - platform: ecosmart_rgbic
     id: strip_local
+    output_id: strip_drv
     name: "Strip (local)"
-    red: out_r
-    green: out_g
-    blue: out_b
+    uart_id: link_tx
+    frame_interval: 25ms
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            # The whole-strip light paints all 20 segments, so the zones are no longer showing. Mark them off.
+            - light.turn_off: { id: zone_1, transition_length: 0s }
+            - light.turn_off: { id: zone_2, transition_length: 0s }
+            - light.turn_off: { id: zone_3, transition_length: 0s }
+            - light.turn_off: { id: zone_4, transition_length: 0s }
+            - lambda: |-
+                // Zones going off paint their segments black. If this light was switched on with no transition
+                // it is already at its colour, so paint it again. A fade or an effect repaints by itself.
+                if (id(strip_local)->current_values.is_on()) {
+                  id(strip_drv)->update_state(id(strip_local));
+                  id(strip_drv)->schedule_show();
+                }
+            - script.execute: colour_took_over
+    effects:
+      # Speeds below are for speed 50. The "Effect speed" number rescales all of them.
+      - addressable_rainbow:
+          name: Rainbow
+          speed: 16          # one full hue turn in about 4 s
+          width: 20          # one full rainbow across the 20 segments
+      - addressable_color_wipe:
+          name: Random Wipe       # random colours; ESPHome's wipe cannot follow the chosen colour
+          add_led_interval: 150ms
+      - addressable_scan:
+          name: Scan
+          move_interval: 120ms
+          scan_width: 2
+      - addressable_twinkle:
+          name: Twinkle
+          twinkle_probability: 20%
+          progress_interval: 8ms
+      - addressable_random_twinkle:
+          name: Random Twinkle
+          twinkle_probability: 20%
+          progress_interval: 32ms
+      - addressable_fireworks:
+          name: Fireworks
+          update_interval: 32ms
+          spark_probability: 15%
+          use_random_color: true
+          fade_out_rate: 80
+      - addressable_flicker:
+          name: Flicker
+          update_interval: 30ms
+          intensity: 15%
+      - addressable_lambda:
+          name: Gradient
+          update_interval: 30ms
+          lambda: |-
+            // The chosen colour and its opposite hue, flowing slowly along the strip.
+            static uint32_t last = 0;
+            static float phase = 0.0f;
+            const uint32_t now = millis();
+            if (initial_run) { last = now; phase = 0.0f; }
+            phase += 6.2832f * ((now - last) / 1000.0f) * id(fx_k) / 8.0f;  // one full flow in 8 s at speed 50
+            if (phase > 6.2832f) phase -= 6.2832f;
+            last = now;
+            int hue; float sat, val, r2, g2, b2;
+            rgb_to_hsv(current_color.r / 255.0f, current_color.g / 255.0f, current_color.b / 255.0f, hue, sat, val);
+            hsv_to_rgb((hue + 180) % 360, sat, val, r2, g2, b2);
+            const Color other((uint8_t) (r2 * 255.0f), (uint8_t) (g2 * 255.0f), (uint8_t) (b2 * 255.0f));
+            const int n = it.size();
+            for (int i = 0; i < n; i++) {
+              const float m = 0.5f + 0.5f * sinf(6.2832f * i / n + phase);
+              it[i] = current_color.gradient(other, (uint8_t) (m * 255.0f));
+            }
+      - addressable_lambda:
+          name: Comet
+          update_interval: 30ms
+          lambda: |-
+            // One bright head in the chosen colour with a fading tail, one pass about every 3 s at speed 50.
+            static uint32_t last = 0;
+            static float pos = 0.0f;
+            const uint32_t now = millis();
+            const int n = it.size();
+            if (initial_run) { it.all() = Color::BLACK; pos = 0.0f; last = now; }
+            pos += 8.0f * ((now - last) / 1000.0f) * id(fx_k);  // segments per second
+            last = now;
+            const float span = n + 6.0f;  // a short dark gap before the next pass
+            while (pos >= span) pos -= span;
+            it.all().fade_to_black(70);
+            const int head = (int) pos;
+            if (head < n) it[head] = current_color;
+      - addressable_lambda:
+          name: Breathe
+          update_interval: 30ms
+          lambda: |-
+            // The whole strip in the chosen colour, fading slowly between dim and full. 4 s a breath at speed 50.
+            static uint32_t last = 0;
+            static float phase = 0.0f;
+            const uint32_t now = millis();
+            if (initial_run) { last = now; phase = 0.0f; }
+            phase += 6.2832f * ((now - last) / 1000.0f) * id(fx_k) / 4.0f;
+            if (phase > 6.2832f) phase -= 6.2832f;
+            last = now;
+            const float level = 0.12f + 0.88f * (0.5f - 0.5f * cosf(phase));
+            it.all() = current_color * (uint8_t) (level * 255.0f);
+
+  # Both white rails (warm 2700 K, cool 6500 K), for all segments at once.
+  - platform: cwww
+    id: strip_white
+    name: "Strip white"
     cold_white: out_cw
     warm_white: out_ww
     cold_white_color_temperature: 6500 K
     warm_white_color_temperature: 2700 K
-    constant_brightness: true
-    color_interlock: true
+    constant_brightness: true   # the stock radio's 5000 K frame was warm 0x51 + cool 0xAD, a sum of about 255
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - if:
+          condition:
+            and:
+              - lambda: return id(strip_ready);
+              - switch.is_off: sw_mix
+          then:
+            # Colour and white were only verified one at a time. Turn the colour lights off.
+            - light.turn_off: { id: zone_1, transition_length: 0s }
+            - light.turn_off: { id: zone_2, transition_length: 0s }
+            - light.turn_off: { id: zone_3, transition_length: 0s }
+            - light.turn_off: { id: zone_4, transition_length: 0s }
+            - light.turn_off: strip_local
+
+  # Four zones of five segments each. Setting a zone paints only its segments.
+  # Turning the whole strip on marks the zones off. Turning a zone on turns the whole strip off.
+  - platform: partition
+    id: zone_1
+    name: "Strip zone 1"
+    segments:
+      - id: strip_local
+        from: 0
+        to: 4
     gamma_correct: 1.0
     default_transition_length: 300ms
     restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            - script.execute: zone_took_over
+  - platform: partition
+    id: zone_2
+    name: "Strip zone 2"
+    segments:
+      - id: strip_local
+        from: 5
+        to: 9
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            - script.execute: zone_took_over
+  - platform: partition
+    id: zone_3
+    name: "Strip zone 3"
+    segments:
+      - id: strip_local
+        from: 10
+        to: 14
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            - script.execute: zone_took_over
+  - platform: partition
+    id: zone_4
+    name: "Strip zone 4"
+    segments:
+      - id: strip_local
+        from: 15
+        to: 19
+    gamma_correct: 1.0
+    default_transition_length: 300ms
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            - script.execute: zone_took_over
+
+script:
+  # Mixing off, and white on together with a colour light: white goes off. Runs at boot and when mixing is
+  # turned off, the two moments the turn-on rules do not cover.
+  - id: keep_apart
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (id(sw_mix)->state || !id(strip_white)->remote_values.is_on()) return false;
+              if (id(strip_local)->remote_values.is_on()) return true;
+              for (auto *z : {id(zone_1), id(zone_2), id(zone_3), id(zone_4)})
+                if (z->remote_values.is_on()) return true;
+              return false;
+          then:
+            - light.turn_off: { id: strip_white, transition_length: 0s }
+  # A colour light came on. Unless mixing is allowed, the white rails go off.
+  - id: colour_took_over
+    mode: restart
+    then:
+      - if:
+          condition:
+            switch.is_off: sw_mix
+          then:
+            - light.turn_off: { id: strip_white, transition_length: 0s }
+  # A zone came on. The whole-strip light would paint over it (an effect repaints every frame), so turn the
+  # whole-strip light off at once, then let the zone paint its own segments.
+  - id: zone_took_over
+    mode: queued
+    then:
+      - if:
+          condition:
+            # remote_values is where it is going, current_values where it is. During a fade the addressable
+            # transition leaves current_values at the start value, so check both: a strip fading in or
+            # fading out still paints all 20 segments.
+            lambda: return id(strip_local)->remote_values.is_on() || id(strip_local)->current_values.is_on();
+          then:
+            - light.turn_off: { id: strip_local, transition_length: 0s }
+            - lambda: |-
+                // Turning the whole strip off painted all 20 segments black. A zone that is fading in repaints
+                // itself. A zone switched on with no transition is already at its colour, so paint it again.
+                for (auto *z : {id(zone_1), id(zone_2), id(zone_3), id(zone_4)}) {
+                  if (z->current_values.is_on()) {
+                    auto *out = static_cast<light::AddressableLight *>(z->get_output());
+                    out->update_state(z);
+                    out->schedule_show();
+                  }
+                }
+      - script.execute: colour_took_over
+
+number:
+  - platform: template
+    id: fx_speed
+    name: "Effect speed"
+    icon: mdi:speedometer
+    min_value: 1
+    max_value: 100
+    step: 1
+    initial_value: 50
+    optimistic: true
+    restore_value: true
+    on_value:
+      - lambda: |-
+          // 50 is the designed speed. Each 25 steps doubles or halves it.
+          const float k = powf(2.0f, (x - 50.0f) / 25.0f);
+          id(fx_k) = k;
+          auto *ls = id(strip_local);
+          auto find = [ls](const char *name) { return ls->get_effect_by_index(ls->get_effect_index(std::string(name))); };
+          auto ms = [k](float base) { return (uint32_t) std::max(4.0f, base / k); };
+          if (auto *e = static_cast<light::AddressableRainbowLightEffect *>(find("Rainbow")))
+            e->set_speed((uint32_t) std::max(1.0f, 16.0f * k));
+          if (auto *e = static_cast<light::AddressableColorWipeEffect *>(find("Random Wipe")))
+            e->set_add_led_interval(ms(150.0f));
+          if (auto *e = static_cast<light::AddressableScanEffect *>(find("Scan")))
+            e->set_move_interval(ms(120.0f));
+          if (auto *e = static_cast<light::AddressableTwinkleEffect *>(find("Twinkle")))
+            e->set_progress_interval(ms(8.0f));
+          if (auto *e = static_cast<light::AddressableRandomTwinkleEffect *>(find("Random Twinkle")))
+            e->set_progress_interval(ms(32.0f));
+          if (auto *e = static_cast<light::AddressableFireworksEffect *>(find("Fireworks")))
+            e->set_update_interval(ms(32.0f));
+          if (auto *e = static_cast<light::AddressableFlickerEffect *>(find("Flicker")))
+            e->set_update_interval(ms(30.0f));
 
 switch:
   - platform: template
     name: "Drive strip"
     id: sw_drive
+    # Always off after a reboot or power cut, as on the 12/8 build: nothing is sent until someone turns it on.
+    # The lights keep their restored state, so turning this on brings back the last look.
     restore_mode: ALWAYS_OFF
-    lambda: return id(drive_on);
+    lambda: return id(strip_drv).get_drive();
     turn_on_action:
-      - lambda: id(drive_on) = true;
+      - lambda: id(strip_drv).set_drive(true);
     turn_off_action:
-      - lambda: id(drive_on) = false;
+      - lambda: id(strip_drv).set_drive(false);
   - platform: template
     name: "TX open-drain"
     id: sw_tx_od
     restore_mode: ALWAYS_OFF
+    entity_category: config
     lambda: return id(tx_od);
     turn_on_action:
       - lambda: |-
@@ -158,56 +440,48 @@ switch:
       - lambda: |-
           id(tx_od) = false;
           ESP_LOGI("takeover", "push-pull");
+  # Kept for the dashboard tile: on = "Strip (local)" running the Rainbow effect.
   - platform: template
     name: "Segment rainbow"
     id: sw_rainbow
-    restore_mode: ALWAYS_OFF
-    lambda: return id(rainbow_on);
+    # DISABLED: no action at boot, so the restored light and effect are left as they were.
+    restore_mode: DISABLED
+    lambda: return id(strip_local).remote_values.is_on() && id(strip_local).get_effect_name() == "Rainbow";
     turn_on_action:
-      - lambda: id(rainbow_on) = true;
+      # 60 % is the level of the 12/8 rainbow (it scaled every channel by 0.6). The brightness slider can change it.
+      - light.turn_on:
+          id: strip_local
+          effect: Rainbow
+          brightness: 60%
     turn_off_action:
-      - lambda: id(rainbow_on) = false;
+      - if:
+          condition:
+            light.is_on: strip_local
+          then:
+            - light.turn_on:
+                id: strip_local
+                effect: None
+  # Off (default): colour and white are never on together, as verified on the bench. On: both may mix.
+  - platform: template
+    name: "Mix white with colour"
+    id: sw_mix
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    icon: mdi:palette-swatch-variant
+    on_turn_off:
+      - if:
+          condition:
+            lambda: return id(strip_ready);
+          then:
+            - script.execute: keep_apart
 
 interval:
-  # Send one full 20-segment frame every 40 ms while "Drive strip" is on.
-  - interval: 25ms
-    then:
-      - lambda: |-
-          if (!id(drive_on)) return;
-          uint8_t buf[126];
-          buf[0] = 0xAF; buf[1] = 0x01; buf[2] = 0x00; buf[3] = 120; buf[4] = 0x00;
-          const float t = millis() / 1000.0f;
-          for (int s = 0; s < 20; s++) {
-            float rf, gf, bf, wa, wb;
-            if (id(rainbow_on)) {
-              float h = fmodf(t * 90.0f + s * 18.0f, 360.0f);
-              float x = 1.0f - fabsf(fmodf(h / 60.0f, 2.0f) - 1.0f);
-              rf = gf = bf = 0.0f;
-              if (h < 60) { rf = 1; gf = x; } else if (h < 120) { rf = x; gf = 1; }
-              else if (h < 180) { gf = 1; bf = x; } else if (h < 240) { gf = x; bf = 1; }
-              else if (h < 300) { rf = x; bf = 1; } else { rf = 1; bf = x; }
-              rf *= 0.6f; gf *= 0.6f; bf *= 0.6f; wa = 0; wb = 0;
-            } else {
-              rf = id(v_r); gf = id(v_g); bf = id(v_b); wa = id(v_ww); wb = id(v_cw);
-            }
-            uint8_t *p = &buf[5 + s * 6];
-            p[0] = s;
-            p[1] = (uint8_t) lroundf(rf * 255.0f);
-            p[2] = (uint8_t) lroundf(gf * 255.0f);
-            p[3] = (uint8_t) lroundf(bf * 255.0f);
-            p[4] = (uint8_t) lroundf(wa * 255.0f);
-            p[5] = (uint8_t) lroundf(wb * 255.0f);
-          }
-          uint8_t x = 0;
-          for (int i = 0; i < 125; i++) x ^= buf[i];
-          buf[125] = x;
-          id(link_tx).write_array(buf, 126);
-          id(frames_sent) += 1;
-  # Listen-only: count what arrives on GPIO16 each second and log the first bytes.
+  # Listen-only: count what arrives on GPIO26 each second, and publish the frame rate.
   - interval: 1s
     then:
       - lambda: |-
-          // 6:10 PM: no per-byte logging any more (it slowed the loop and made frames uneven: red/white flicker).
+          // No per-byte logging (it slowed the loop and made frames uneven: red/white flicker).
           int n = 0, acks = 0; uint8_t c = 0, prev = 0;
           while (id(link_sniff).available()) {
             id(link_sniff).read_byte(&c);
@@ -216,5 +490,4 @@ interval:
           }
           id(sniff_rate).publish_state(n);
           id(ack_rate).publish_state(acks);
-          id(sent_rate).publish_state(id(frames_sent));
-          id(frames_sent) = 0;
+          id(sent_rate).publish_state(id(strip_drv).take_frames_sent());

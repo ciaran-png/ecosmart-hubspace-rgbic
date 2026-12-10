@@ -237,7 +237,7 @@ The record layout was pinned by setting solid colours through the cloud while re
 
 So `U2` computes every colour, fade and effect frame by frame, and `U5` turns records into LED output: the
 addressable data on `DI` and the two global 24 V white PWM channels (`QW` and `QC`). Live bench injection with
-Pad 6 soldered (doc 04) confirmed both white bytes end-to-end: `white_a` (`p[4]`) drives **Warm White** (`2700 K`),
+Pad 6 wired (doc 04) confirmed both white bytes end-to-end: `white_a` (`p[4]`) drives **Warm White** (`2700 K`),
 `white_b` (`p[5]`) drives **Cool White** (`5000 K`), and `00 00` turns both white rails completely off.
 
 ### What it means

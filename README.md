@@ -12,6 +12,12 @@
 </p>
 
 <p align="center">
+  <a href="media/strip-demo.mp4"><img src="media/strip-demo.gif" width="860" alt="Demo: the strip on the bench next to the Home Assistant app on a phone. Home Assistant drives it with no cloud: solid colours, effects, four zones and both whites"></a>
+  <br>
+  <sub>Home Assistant driving the strip locally, no cloud: colours, effects, four zones, warm and cool white (2.5x speed). <a href="media/strip-demo.mp4">Full 66-second video</a>.</sub>
+</p>
+
+<p align="center">
   <a href="photos/board-top.jpg"><img src="photos/board-top.jpg" width="860" alt="Top of the controller board: the ESP32 radio module (setup code painted over), the U5 LED driver and the 24 V step-down supply"></a>
   <br>
   <sub>The controller board, top side. Setup QR code and code painted over.</sub>
@@ -32,7 +38,7 @@ per-segment patterns, working library code for those patterns, and a verified ro
 
 ## Highlights
 
-- **Local control with zero cloud.** An ESPHome ESP32 soldered to `U2` Pad 6, with the Afero radio held in
+- **Local control with zero cloud.** An ESPHome ESP32 wired to `U2` Pad 6, with the Afero radio held in
   reset, drives all 20 RGB segments plus the warm and cool white channels from Home Assistant at a steady
   39 frames/s. Verified on live hardware.
 - **The per-segment format, decoded.** Each pattern slot is 152 bytes: a 12-byte header and 20 frames of 7 bytes,
@@ -80,9 +86,11 @@ per-segment patterns, working library code for those patterns, and a verified ro
 
 ## Local control
 
-The soldered takeover: the header's `RST` hole tied to `GND` holds the Afero radio in reset, and an Inland
+The wired takeover: the header's `RST` hole tied to `GND` holds the Afero radio in reset, and an Inland
 38-pin ESP32 running ESPHome sends the pixel stream into `U2` Pad 6 through a 1 kΩ series resistor. Config in
-[`esphome/`](esphome/), full write-up in [doc 04](docs/04-LOCAL-CONTROL-PATHS.md).
+[`esphome/`](esphome/), full write-up in [doc 04](docs/04-LOCAL-CONTROL-PATHS.md). On the test bench the lead to Pad 6
+was a DuPont jumper wire held against the copper pad, nothing was soldered; for a permanent build, soldering
+the three connections is recommended.
 
 <p align="center">
   <a href="photos/closeup-serial-header.jpg"><img src="photos/closeup-serial-header.jpg" width="860" alt="The 7-hole debug header RST GPIO5 FAC RX0 TX0 GND 3.3V below the radio module's pads"></a>
@@ -91,10 +99,42 @@ The soldered takeover: the header's `RST` hole tied to `GND` holds the Afero rad
 </p>
 
 <p align="center">
-  <a href="photos/wiring-inland-esp32-solder-guide.png"><img src="photos/web/wiring-inland-esp32-solder-guide.jpg" width="860" alt="Wiring and solder guide: Inland 38-pin ESP32, breadboard and controller PCB solder points"></a>
+  <a href="photos/wiring-inland-esp32-solder-guide.png"><img src="photos/web/wiring-inland-esp32-solder-guide.jpg" width="860" alt="Wiring guide: Inland 38-pin ESP32, breadboard and the controller PCB connection points"></a>
   <br>
-  <sub>Wiring and solder map. Click for the full-size image.</sub>
+  <sub>Wiring map. Click for the full-size image. Soldering the connection points is recommended for a permanent build.</sub>
 </p>
+
+### Home Assistant entities
+
+The ESPHome config ([`esphome/ecosmart-rgbic-takeover.yaml`](esphome/ecosmart-rgbic-takeover.yaml)) uses a small
+local component ([`esphome/components/ecosmart_rgbic/`](esphome/components/ecosmart_rgbic/)) that makes the 20
+segments one ESPHome addressable light. It sends the full 126-byte frame every 25 ms, only while "Drive strip" is on,
+and never waits for an answer. Status: this full-control config runs on the strip (ESPHome 2026.7.3, flashed 12/9/2026): colours, the effects,
+the four zones and both whites are in the demo video at the top. With the device named `ecosmart-strip`, Home Assistant shows:
+
+| Entity | What it does |
+|---|---|
+| `light.ecosmart_strip_strip_local` "Strip (local)" | All 20 segments: colour, brightness and 10 effects (Rainbow, Random Wipe, Scan, Twinkle, Random Twinkle, Fireworks, Flicker, Gradient, Comet, Breathe) |
+| `light.ecosmart_strip_strip_white` "Strip white" | Both white rails, colour temperature 2700 to 6500 K, constant total brightness |
+| `light.ecosmart_strip_strip_zone_1` to `_4` | Segments 0-4, 5-9, 10-14 and 15-19, each its own colour |
+| `number.ecosmart_strip_effect_speed` | 1 to 100, default 50; each 25 steps doubles or halves every effect's speed |
+| `switch.ecosmart_strip_drive_strip` | Frames go out only while this is on |
+| `switch.ecosmart_strip_segment_rainbow` | Shortcut: on runs the Rainbow effect on "Strip (local)" at 60 % brightness |
+| `switch.ecosmart_strip_mix_white_with_colour` | Config. Off (default): turning on colour turns white off, and the reverse |
+| `switch.ecosmart_strip_tx_open_drain` | Config. Kept from the first bench build; this build stays push-pull |
+| `sensor.ecosmart_strip_frames_sent_per_second` | About 39 to 40 while driving |
+| `sensor.ecosmart_strip_link_sniff_bytes_per_second`, `sensor.ecosmart_strip_link_acks_per_second` | The optional GPIO26 listener |
+
+Notes:
+
+- Colour and white were verified on the bench one at a time, never together, so they are kept apart by default.
+  The frame carries both, so the mix switch exists for trying it.
+- The zones and the whole-strip light share one buffer. Turning a zone on turns "Strip (local)" off first, and
+  turning "Strip (local)" on turns the zones off. An effect on "Strip (local)" repaints all 20 segments every frame.
+- On boot the lights come back as they were (off if never saved). Zones and "Drive strip" always start off, so
+  nothing is sent after a reboot or power cut until "Drive strip" is turned on.
+- Turning "Drive strip" off stops the frames. What the driver chip shows once frames stop is not pinned down here
+  (it is expected to hold the last frame), so turn the lights off first if you want the strip dark.
 
 ## Findings at a glance
 
@@ -109,7 +149,7 @@ The soldered takeover: the header's `RST` hole tied to `GND` holds the Afero rad
 | Per-segment format? | 152 bytes per pattern slot: 12-byte header (effects, speeds, Trail, Remix) + 20 frames of `R G B brightness cct_lo cct_hi whiteBrightness`. Fully decoded and verified | doc 03 |
 | Does Home Assistant's library support it? | Not in `aioafero` 9.5.0. Submitted upstream in [`Expl0dingBanana/aioafero` PR #125](https://github.com/Expl0dingBanana/aioafero/pull/125) (`library/`): 1129 tests pass, 14 of 14 live checks on a real strip | `library/` |
 | Are the `RX`/`TX` pads the link? | No. They are silent at power-on and during writes (measured) | doc 01 |
-| Local control? | **Verified end-to-end (soldered):** an ESPHome ESP32 on `U2` Pad 6 (`TX1`), with the Afero radio held in reset (`RST` → `GND`), drives all 20 RGB segments plus both Warm and Cool White channels cleanly at ~39 fps from Home Assistant with zero cloud | doc 04, `esphome/` |
+| Local control? | **Verified end-to-end (jumper wires on the bench):** an ESPHome ESP32 on `U2` Pad 6 (`TX1`), with the Afero radio held in reset (`RST` → `GND`), drives all 20 RGB segments plus both Warm and Cool White channels cleanly at ~39 fps from Home Assistant with zero cloud | doc 04, `esphome/` |
 
 ## Layout
 
@@ -120,7 +160,8 @@ The soldered takeover: the header's `RST` hole tied to `GND` holds the Afero rad
 - [`docs/03-COLOR-SEQUENCE-V2-FORMAT.md`](docs/03-COLOR-SEQUENCE-V2-FORMAT.md): the per-segment slot, byte by
   byte, with the experiments that prove each field.
 - [`docs/04-LOCAL-CONTROL-PATHS.md`](docs/04-LOCAL-CONTROL-PATHS.md): routes to control without the cloud.
-- [`esphome/`](esphome/): the ESPHome config for the soldered local takeover.
+- [`esphome/`](esphome/): the ESPHome config for the wired local takeover, and the `ecosmart_rgbic` light
+  component it uses.
 - [`library/`](library/): a patch for `aioafero` that reads and writes the slots, with tests and a scrubbed
   device fixture.
 - [`tools/`](tools/): the capture, decode, live-test and listen-only serial scripts used here.
@@ -136,7 +177,7 @@ listen-only: nothing was written to either chip.
 
 ## Status
 
-Hardware teardown, `color-sequence-v2` 152-byte codec, factory CCT mixing table (`Attr 501`), and soldered
+Hardware teardown, `color-sequence-v2` 152-byte codec, factory CCT mixing table (`Attr 501`), and wired
 ESPHome local takeover (`U2` Pad 6 + `RST` → `GND`) verified on live hardware, December 2026. Upstream
 library support submitted in [`Expl0dingBanana/aioafero` PR #125](https://github.com/Expl0dingBanana/aioafero/pull/125).
 

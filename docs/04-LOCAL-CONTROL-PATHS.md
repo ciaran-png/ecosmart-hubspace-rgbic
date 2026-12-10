@@ -10,21 +10,22 @@ Where things stand, and what each route would take. Evidence levels as in doc 01
   section 4, derived; the firmware's `aflib` build name supports it).
 - The cloud format for every lighting function, including the per-segment slots, is decoded (docs 02, 03).
 
-## Route A: speak to `U5` in place of the radio (VERIFIED — soldered & tested)
+## Route A: speak to `U5` in place of the radio (VERIFIED on the bench with jumper wires)
 
 The link is found and decoded (doc 01 section 9): the radio's TX pin (`Pad 6` / `TX1`) carries frames at 115200 baud,
 each `AF 01 len16 00 payload xor`, with 6-byte records `segment R G B warm_white cool_white`. The radio computes all
 effects; `U5` draws both the 20 addressable RGB segments and the two white PWM channels (`QW` and `QC`).
 
-**Verified result, Tue 12/8/2026.** With `RST` (#1) and `GND` (#6) soldered on the 7-hole header (`RST` tied to `GND`
-to hold the Afero ESP32 silent at `0.0 B/s`) and `U2` Pad 6 soldered through a `1 kΩ` series protection resistor to an
+**Verified result, Tue 12/8/2026.** With `RST` (#1) and `GND` (#6) wired on the 7-hole header (`RST` tied to `GND`
+to hold the Afero ESP32 silent at `0.0 B/s`) and `U2` Pad 6 reached through a `1 kΩ` series protection resistor to an
 Inland 38-pin ESP32 (`IO25`, `../esphome/ecosmart-rgbic-takeover.yaml`, wiring map in
 `../photos/wiring-inland-esp32-solder-guide.png`), Home Assistant drove the strip locally at a steady **39 frames/s**:
 - Full 20-segment moving rainbow (`wa=0, wb=0`) with both Warm and Cool white LEDs **completely off**.
 - Tunable white step test (`2700 K` → `5000 K` → back to rainbow) confirmed **`white_a` (`p[4]`) = Warm White** and
   **`white_b` (`p[5]`) = Cool White**, with clean cold-start operation while the Afero radio never boots.
 
-Hookup (soldered, verified):
+Hookup (verified on the bench; the Pad 6 lead was a DuPont jumper wire held against the copper pad, not soldered.
+Soldering all three connections is recommended for a permanent build):
 
 | From | To | Why |
 |---|---|---|
@@ -38,8 +39,8 @@ Lessons from getting there:
 - Use `IO25`/`IO26`, not `IO16`/`IO17`: on some ESP32 dev boards 16/17 are not wired out.
 - Do not call `gpio_set_direction()` on a UART TX pin from a lambda: it re-routes the pad to plain GPIO and the
   UART signal never leaves the chip. The UART driver's own push-pull output is right here.
-- Solder to module `Pad 6` + header holes `RST` and `GND` (not the tiny 0402/0603 resistors between the chips).
-- Always unplug **both** the 24 V barrel adapter and the ESP32 USB cable while soldering, then plug USB in first
+- Connect to module `Pad 6` + header holes `RST` and `GND`; solder them for a permanent build (not the tiny 0402/0603 resistors between the chips).
+- Always unplug **both** the 24 V barrel adapter and the ESP32 USB cable while connecting or soldering, then plug USB in first
   and the 24 V adapter last.
 
 ## Route B: drive the strip directly
@@ -71,6 +72,6 @@ on the real strip. It needs the internet and a Hubspace account, which is what r
 
 1. Done: the live line is found and its pixel format decoded (doc 01 section 9).
 2. Done: the radio's start-up traffic is only the same pixel frames.
-3. Done & verified (soldered): ESPHome drives all 20 RGB segments + Warm (`p[4]`) and Cool (`p[5]`) white channels cleanly at ~39 fps with the radio held in reset.
+3. Done & verified (jumper wires on the bench): ESPHome drives all 20 RGB segments + Warm (`p[4]`) and Cool (`p[5]`) white channels cleanly at ~39 fps with the radio held in reset.
 4. Route B stays an optional standalone fallback if you ever discard the controller box.
 5. Route D (`aioafero` PR #125) ships per-segment cloud control for stock strips.
