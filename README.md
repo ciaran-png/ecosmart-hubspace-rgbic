@@ -23,6 +23,33 @@
   <sub>The controller board, top side. Setup QR code and code painted over.</sub>
 </p>
 
+## Quick start
+
+You need any plain ESP32 dev board, a 1 kΩ resistor, three jumper wires and ESPHome (the Home Assistant add-on or the CLI).
+
+[![Open your Home Assistant instance and show the ESPHome add-on.](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5c53de3b_esphome)
+
+1. Unplug the 24 V adapter, then wire it as in the [wiring map](#local-control): header `RST` (#1) to `GND`, ESP32 `GND`
+   to header `GND` (#6), ESP32 `GPIO25` through the 1 kΩ resistor to `U2` Pad 6.
+2. In ESPHome, add a new device and paste this. It pulls the whole config and the light component from this repo:
+
+   ```yaml
+   substitutions:
+     device_name: ecosmart-strip
+     friendly_name: EcoSmart Strip
+
+   packages:
+     ecosmart: github://ciaran-png/ecosmart-hubspace-rgbic/esphome/ecosmart-rgbic-takeover.yaml@main
+   ```
+
+   Put `wifi_ssid`, `wifi_password`, `api_encryption_key` and `ota_password` in your ESPHome `secrets.yaml`.
+3. Install it to the ESP32 (over USB the first time). Home Assistant finds the new device by itself and shows it under
+   **Settings > Devices & services > Discovered**; click **Add**. You can also start it yourself:
+
+   [![Open your Home Assistant instance and start setting up ESPHome.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome)
+
+4. Plug the 24 V adapter back in and turn on the **Drive strip** switch. Nothing is sent to the strip until it is on.
+
 ## What this is
 
 One package for the EcoSmart 16.4 ft Smart RGBWIC LED strip sold at Home Depot under the Hubspace brand.
