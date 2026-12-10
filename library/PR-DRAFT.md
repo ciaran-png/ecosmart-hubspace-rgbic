@@ -56,5 +56,3 @@ last three frame bytes are colour temperature (16-bit little-endian kelvin) then
 Unit tests for the codec, the model, the controller methods, `set_state` and the Conclave decoding, plus a
 device dump of the strip (`tests/v1/device_dumps/light-rgbic-strip.json`) scrubbed of ids, addresses,
 coordinates and network names. Lights without these functions behave as before.
-
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
