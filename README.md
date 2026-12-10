@@ -27,6 +27,12 @@
 
 You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacitor, jumper wires and ESPHome (the Home Assistant add-on or the CLI). The ESP32 runs off the controller's own power, so no USB cable stays plugged in.
 
+<p align="center">
+  <a href="photos/bench-board-power.jpg"><img src="photos/bench-board-power.jpg" width="620" alt="The strip running an effect from Home Assistant, with the ESP32 powered from the controller board through a capacitor and no USB cable plugged in"></a>
+  <br>
+  <sub>Running on the controller's own power: no USB cable on the ESP32, the 1000 µF capacitor on the breadboard. Setup code painted over.</sub>
+</p>
+
 [![Open your Home Assistant instance and show the ESPHome add-on.](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5c53de3b_esphome)
 
 1. Unplug the 24 V adapter, then wire it as in the [wiring map](#local-control): header `RST` (#1) to `GND`, ESP32 `GND`
@@ -138,6 +144,12 @@ The ESP32 runs entirely off the controller's own power: the header's square `3.3
 pin. That rail was built to run the Afero ESP32 with Wi-Fi on, and that chip is held in reset, so its budget is free.
 Verified on the bench on 12/10/2026: the strip ran its effects from Home Assistant with no USB cable, and the ESP32
 ran with no reboots (Wi-Fi at -36 dBm).
+
+<p align="center">
+  <a href="photos/bench-board-power.jpg"><img src="photos/bench-board-power.jpg" width="860" alt="The strip running an effect from Home Assistant, with the ESP32 powered from the controller board through a capacitor and no USB cable plugged in"></a>
+  <br>
+  <sub>The bench on 12/10/2026: strip effect running from Home Assistant, ESP32 on board power, USB unplugged.</sub>
+</p>
 
 - Header `3.3V` (#7) to breadboard `E21`; ESP32 `3V3` (pin 1) to `A21`.
 - A 470 to 1000 µF electrolytic capacitor across `3V3` and `GND` at the ESP32 (`D21` and `D22`, stripe on `D22`,
