@@ -25,12 +25,13 @@
 
 ## Quick start
 
-You need any plain ESP32 dev board, a 1 kΩ resistor, three jumper wires and ESPHome (the Home Assistant add-on or the CLI).
+You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacitor, five jumper wires and ESPHome (the Home Assistant add-on or the CLI). The ESP32 runs off the controller's own power, so no USB cable stays plugged in.
 
 [![Open your Home Assistant instance and show the ESPHome add-on.](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5c53de3b_esphome)
 
 1. Unplug the 24 V adapter, then wire it as in the [wiring map](#local-control): header `RST` (#1) to `GND`, ESP32 `GND`
-   to header `GND` (#6), ESP32 `GPIO25` through the 1 kΩ resistor to `U2` Pad 6.
+   to header `GND` (#6), ESP32 `GPIO25` through the 1 kΩ resistor to `U2` Pad 6. For power, header `3.3V` (#7, the square
+   hole) to the ESP32 `3V3` pin, with the capacitor across `3V3` and `GND` (stripe on `GND`). See [Board power](#board-power-no-usb).
 2. In ESPHome, add a new device and paste this. It pulls the whole config and the light component from this repo:
 
    ```yaml
@@ -43,7 +44,7 @@ You need any plain ESP32 dev board, a 1 kΩ resistor, three jumper wires and ESP
    ```
 
    Put `wifi_ssid`, `wifi_password`, `api_encryption_key` and `ota_password` in your ESPHome `secrets.yaml`.
-3. Install it to the ESP32 (over USB the first time). Home Assistant finds the new device by itself and shows it under
+3. Install it to the ESP32 over USB the first time, with the `3.3V` wire out. Later updates go over Wi-Fi. Home Assistant finds the new device by itself and shows it under
    **Settings > Devices & services > Discovered**; click **Add**. You can also start it yourself:
 
    [![Open your Home Assistant instance and start setting up ESPHome.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome)
@@ -129,6 +130,27 @@ the three connections is recommended.
   <a href="photos/wiring-inland-esp32-solder-guide.png"><img src="photos/web/wiring-inland-esp32-solder-guide.jpg" width="860" alt="Wiring guide: Inland 38-pin ESP32, breadboard and the controller PCB connection points"></a>
   <br>
   <sub>Wiring map. Click for the full-size image. Soldering the connection points is recommended for a permanent build.</sub>
+</p>
+
+### Board power (no USB)
+
+The ESP32 runs entirely off the controller's own power: the header's square `3.3V` hole (#7) feeds the ESP32's `3V3`
+pin. That rail was built to run the Afero ESP32 with Wi-Fi on, and that chip is held in reset, so its budget is free.
+Verified on the bench on 12/10/2026: the strip ran its effects from Home Assistant with no USB cable, and the ESP32
+ran with no reboots (Wi-Fi at -36 dBm).
+
+- Header `3.3V` (#7) to breadboard `E21`; ESP32 `3V3` (pin 1) to `A21`.
+- A 470 to 1000 µF electrolytic capacitor across `3V3` and `GND` at the ESP32 (`D21` and `D22`, stripe on `D22`,
+  the ground row). It rides out the Wi-Fi current spikes. The bench used 1000 µF.
+- Never plug USB in while the `3.3V` wire is in: two supplies would feed the same rail. Flash over USB with the wire
+  out, then use Wi-Fi updates.
+- If the ESP32 ever resets when Wi-Fi is busy, power it from a small 24 V to 5 V buck module on the `VD`/`GND` input
+  pads into the ESP32's `5V` pin instead (set the buck to 5 V before connecting it).
+
+<p align="center">
+  <a href="photos/wiring-board-power-3v3.png"><img src="photos/web/wiring-board-power-3v3.jpg" width="860" alt="Wiring map with board power marked in red: header 3.3V hole 7 to E21, ESP32 3V3 pin 1 to A21, capacitor across D21 and D22"></a>
+  <br>
+  <sub>Board power, marked in red. Click for the full-size image.</sub>
 </p>
 
 ### Home Assistant entities
