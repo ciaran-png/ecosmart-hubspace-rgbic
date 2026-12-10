@@ -25,7 +25,7 @@
 
 ## Quick start
 
-You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacitor, five jumper wires and ESPHome (the Home Assistant add-on or the CLI). The ESP32 runs off the controller's own power, so no USB cable stays plugged in.
+You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacitor, jumper wires and ESPHome (the Home Assistant add-on or the CLI). The ESP32 runs off the controller's own power, so no USB cable stays plugged in.
 
 [![Open your Home Assistant instance and show the ESPHome add-on.](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5c53de3b_esphome)
 
