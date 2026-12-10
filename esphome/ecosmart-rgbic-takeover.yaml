@@ -1,17 +1,19 @@
 # EcoSmart Hubspace RGBIC strip (AL-TP-RGBICTW-1 / AL-HSTL-RGBICTW): drive the strip's LED-driver chip from an ESP32
-# running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: link hardware-verified (RGB + Warm/Cool
-# White, one at a time). The full-control light, zones and effects below compile; first live run pending.
+# running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: verified on the strip (ESPHome 2026.7.3,
+# flashed 12/9/2026): colours, effects, four zones, warm and cool white.
 #
 # The link (docs/01-HARDWARE-TEARDOWN.md section 9): 115200 8N1 on U2 Pad 6 (through R10), frames
 #   AF | 01 | len16 (big-endian) | 00 | len bytes | XOR of every byte before
 # payload = 20 records of 6 bytes: segment, R, G, B, warm_white (p[4]), cool_white (p[5]).
 # The driver answers every frame with AF 02 00 00 00 AD on the line through R13.
 #
-# Hookup (soldered and verified 12/8/2026): ESP32 GND to controller header GND hole (#6); header RST hole (#1) to GND
+# Hookup (verified 12/8/2026 with jumper wires held on the pads; solder them for a permanent build): ESP32 GND to
+# controller header GND hole (#6); header RST hole (#1) to GND
 # (holds the Afero radio in reset); ESP32 GPIO25 (via 1 kOhm series resistor) to U2 module Pad 6. GPIO26 optionally reads
 # the Pad 6 side back. Nothing is sent until the "Drive strip" switch is on.
 #
-# The strip is a 20-segment addressable light (local component components/ecosmart_rgbic, frames on a 25 ms timer),
+# The strip is a 20-segment addressable light (component esphome/components/ecosmart_rgbic, pulled from this repo on
+# GitHub, frames on a 25 ms timer),
 # with effects, a separate white light, four zone lights and an effect speed number. See the README for the entities.
 # RGB and white together: the bench verified colour with both whites off, and white with RGB off, never both at once.
 # So colour and white are kept apart by default. The "Mix white with colour" switch lifts that rule.
@@ -45,9 +47,12 @@ esphome:
             ESP_LOGI("takeover", "GPIO25 push-pull (UART driver)");
 
 external_components:
+  # Pulled from GitHub, so this file also works as a remote package (see the README Quick start).
   - source:
-      type: local
-      path: components
+      type: git
+      url: https://github.com/ciaran-png/ecosmart-hubspace-rgbic
+      ref: main
+      path: esphome/components
     components: [ ecosmart_rgbic ]
 
 esp32:
