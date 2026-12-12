@@ -159,6 +159,29 @@ ran with no reboots (Wi-Fi at -36 dBm).
 - If the ESP32 ever resets when Wi-Fi is busy, power it from a small 24 V to 5 V buck module on the `VD`/`GND` input
   pads into the ESP32's `5V` pin instead (set the buck to 5 V before connecting it).
 
+### 3D-printed enclosure (permanent minimal-solder build)
+
+[`enclosure/`](enclosure/) holds a support-free, snap-fit 3D-printable enclosure (`84.4 × 133.8 × 32.5 mm` closed, single-plate print on a `256 × 256 mm` Bambu Lab P2S bed) that houses the bare EcoSmart controller PCB, a Pins-UP Inland 38-pin ESP32 DevKit, the `1000 µF` decoupling capacitor, and both factory molded cable strain-relief boots inside internal pull-stop vestibules. Using two separate `GND` pins on the 38-pin ESP32 eliminates all ground Y-splices (4 solder joints on the EcoSmart PCB; female DuPont jumpers straight onto the ESP32 header pins, secured with tape over the inline `1 kΩ` resistor and a small dab of hot glue on the `3V3`/`GND` and `RST` seats).
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="photos/enclosure-open-wired.jpg"><img src="photos/enclosure-open-wired.jpg" width="420" alt="Open 3D-printed 3-bay enclosure with the EcoSmart PCB in Bay 1 (setup code painted over), 1000 uF capacitor in Bay 2, and Pins-UP Inland 38-pin ESP32 in Bay 3"></a><br>
+      <sub><b>Inside the 3-bay print.</b> Both factory white strain-relief boots sit trapped inside the end vestibules; setup QR code painted over.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="photos/enclosure-closed-running.jpg"><img src="photos/enclosure-closed-running.jpg" width="420" alt="Closed vented snap-fit 3D-printed enclosure driving the 20-segment RGBIC strip on board power with no USB cable"></a><br>
+      <sub><b>Snapped shut and running.</b> Vented lid closed, running off the controller's own 24 V → 3.3 V supply with no USB cable.</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="photos/minimal-solder-wiring-guide.png"><img src="photos/web/minimal-solder-wiring-guide.jpg" width="860" alt="Minimal-solder permanent wiring guide for the 3D-printed enclosure: four solder connections on the EcoSmart PCB and direct female DuPont pin connections on the Inland 38-pin ESP32"></a>
+  <br>
+  <sub>Minimal-solder enclosure hookup and pin map. STL files, print settings and the parametric <code>manifold3d</code> generator live in <a href="enclosure/"><code>enclosure/</code></a>.</sub>
+</p>
+
 <p align="center">
   <a href="photos/wiring-board-power-3v3.png"><img src="photos/web/wiring-board-power-3v3.jpg" width="860" alt="Wiring map with board power marked in red: header 3.3V hole 7 to E21, ESP32 3V3 pin 1 to A21, capacitor across D21 and D22"></a>
   <br>
@@ -224,6 +247,8 @@ Notes:
 - [`docs/04-LOCAL-CONTROL-PATHS.md`](docs/04-LOCAL-CONTROL-PATHS.md): routes to control without the cloud.
 - [`esphome/`](esphome/): the ESPHome config for the wired local takeover, and the `ecosmart_rgbic` light
   component it uses.
+- [`enclosure/`](enclosure/): support-free snap-fit 3D-printable case STLs (single-plate and split body/lid) and
+  the parametric `manifold3d` generator for the EcoSmart PCB + Inland 38-pin ESP32 + 1000 µF capacitor.
 - [`library/`](library/): a patch for `aioafero` that reads and writes the slots, with tests and a scrubbed
   device fixture.
 - [`tools/`](tools/): the capture, decode, live-test and listen-only serial scripts used here.
