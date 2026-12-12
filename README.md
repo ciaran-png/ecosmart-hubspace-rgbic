@@ -210,6 +210,7 @@ Notes:
 | Per-segment format? | 152 bytes per pattern slot: 12-byte header (effects, speeds, Trail, Remix) + 20 frames of `R G B brightness cct_lo cct_hi whiteBrightness`. Fully decoded and verified | doc 03 |
 | Does Home Assistant's library support it? | Not in `aioafero` 9.5.0. Submitted upstream in [`Expl0dingBanana/aioafero` PR #125](https://github.com/Expl0dingBanana/aioafero/pull/125) (`library/`): 1129 tests pass, 14 of 14 live checks on a real strip | `library/` |
 | Are the `RX`/`TX` pads the link? | No. They are silent at power-on and during writes (measured) | doc 01 |
+| Can it be controlled locally over Bluetooth? | Not without the cloud: `0x02D2` advertises only during the ~6 s boot window before Wi-Fi connects, exposes Afero's `kibanBLEuuid` GATT service (`7a5a0068-...`), requires a 344-byte cloud-minted `GAUTH-000` ticket, and encrypts session frames (`0x17` records) | doc 04 |
 | Local control? | **Verified end-to-end (jumper wires on the bench):** an ESPHome ESP32 on `U2` Pad 6 (`TX1`), with the Afero radio held in reset (`RST` → `GND`), drives all 20 RGB segments plus both Warm and Cool White channels cleanly at ~39 fps from Home Assistant with zero cloud | doc 04, `esphome/` |
 
 ## Layout
