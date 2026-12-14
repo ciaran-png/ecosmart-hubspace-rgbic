@@ -273,3 +273,7 @@ library support submitted in [`Expl0dingBanana/aioafero` PR #125](https://github
 Teardown, decoding, library patch and local takeover by Ciarán Trevino ([@ciaran-png](https://github.com/ciaran-png)).
 
 Library support builds on [`aioafero`](https://github.com/Expl0dingBanana/aioafero) by Expl0dingBanana.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Ciarán Trevino. The patches under `library/` are for [`aioafero`](https://github.com/Expl0dingBanana/aioafero), which is MIT licensed as well.
