@@ -54,7 +54,7 @@ through a step-down. The stock controller is unplugged and kept.
 
 ## Route C: Bluetooth (`kibanBLE`, probed and ruled out for offline control)
 
-Live BLE GATT enumeration, `TX0` runtime serial monitoring (`115200` baud on header hole `#5`), and an iOS HCI/ATT packet capture of the Hubspace app (`12/12/2026`, measured) settled how the Bluetooth link works:
+Live BLE GATT enumeration, `TX0` runtime serial monitoring (`115200` baud on header hole `#5`) and a Bluetooth packet capture (`12/12/2026`, measured) settled how the Bluetooth link works:
 
 - **Boot-only advertisement window (`0x02D2`, Afero).** On cold boot, before Wi-Fi reaches `conclave-stream1.afero.net` (`t = 0` to `~6 s`), the radio broadcasts a connectable 13-byte manufacturer payload under company id `0x02D2`: `03`, followed by the 8-byte Afero device id (ending in the BLE address), followed by `01 00 00 00` (`09 ... 01 01 82 10` was recorded in an earlier state). Once Wi-Fi Conclave connects (`t ~ 6` to `8 s`), the first byte flips to `01` for one final packet and **BLE advertising shuts off completely**. If a BLE central connects during that boot window, the GATT link stays open across Wi-Fi bring-up.
 - **GATT table (`MTU = 256`).** One custom primary service, `7a5a0068-6469-7575-454c-426e6162696b` (whose bytes spell `kibanBLEuuidh\0Zz` in little-endian ASCII), exposing four `[notify]` / `[write-without-response]` channel pairs:
@@ -63,8 +63,7 @@ Live BLE GATT enumeration, `TX0` runtime serial monitoring (`115200` baud on hea
   - `7a5afffd-...` (notify, value `0x000d`) / `7a5afffe-...` (write-no-resp, value `0x0010`)
   - `7a5afe03-...` (notify, value `0x0012`) / `7a5afe04-...` (write-no-resp, value `0x0015`)
 - **Credit flow control (`fe03` / `fe04`).** Stream messages carry a 2-byte little-endian length prefix and are sliced into 20-byte ATT chunks. Each chunk on `0xfffc` (`0x000b`) or `0xfffd` (`0x000d`) is paced by a 6-byte window credit frame `04 00 ea 00 <u16_le channel_id>` on `fe03`/`fe04` (`fb ff` for `0xfffb`, `fc ff` for `0xfffc`, `fd ff` for `0xfffd`).
-- **Cloud-ticketed `GAUTH-000` handshake and encrypted session.** Subscribing to `7a5afffb` (`0x0008`) triggers a 6-byte challenge `04 00 01 00 31 ff`. In the captured iOS session, the Hubspace app answered on `7a5afffc` (`0x000b`) with a 346-byte frame (`u16_le` length `0x0158` = `344` bytes): record type `0x15`, ASCII `"GAUTH-000"`, an 8-byte header, and `326` bytes of high-entropy cryptographic ticket and signature (`7.35` bits/byte). On the follow-up connection, commands went out on `0x000b` as `0x17` encrypted records (`42 00 17 <65B ciphertext>`) and the strip answered on `7a5afffd` (`0x000d`) with 30-byte encrypted replies (`1c 00 01 00 00 00 10 <22B ciphertext>`).
-- **Verdict.** Bluetooth is an Afero SoftHub transport, not an unauthenticated local GATT attribute service: it requires a cloud-minted `GAUTH-000` ticket (which is why the manual requires an internet-connected phone even for Bluetooth control), encrypts all session traffic, and turns off advertising once Wi-Fi connects. Route A (`RST` to `GND` plus `U2` Pad 6) remains the clean zero-cloud local path.
+- **Verdict.** Bluetooth control needs a session ticket issued by the cloud and an encrypted session, so it is not a local-control route. Advertising also stops once Wi-Fi connects. Route A (`RST` to `GND` plus `U2` Pad 6) remains the zero-cloud local path.
 
 ## Route D: stay on the cloud, with full per-segment control
 
