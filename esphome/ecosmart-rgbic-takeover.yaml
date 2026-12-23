@@ -93,9 +93,6 @@ sensor:
 
 # ---------------- strip takeover ----------------
 globals:
-  - id: tx_od
-    type: bool
-    initial_value: "false"
   # Effect speed as a factor: 1.0 at speed 50, 0.25 at 0, 4.0 at 100. Set by the "Effect speed" number.
   - id: fx_k
     type: float
@@ -431,20 +428,6 @@ switch:
       - lambda: id(strip_drv).set_drive(true);
     turn_off_action:
       - lambda: id(strip_drv).set_drive(false);
-  - platform: template
-    name: "TX open-drain"
-    id: sw_tx_od
-    restore_mode: ALWAYS_OFF
-    entity_category: config
-    lambda: return id(tx_od);
-    turn_on_action:
-      - lambda: |-
-          id(tx_od) = true;
-          ESP_LOGW("takeover", "open-drain not supported in this build");
-    turn_off_action:
-      - lambda: |-
-          id(tx_od) = false;
-          ESP_LOGI("takeover", "push-pull");
   # Kept for the dashboard tile: on = "Strip (local)" running the Rainbow effect.
   - platform: template
     name: "Segment rainbow"

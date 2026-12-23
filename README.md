@@ -208,7 +208,6 @@ the four zones and both whites are in the demo video at the top. With the device
 | `switch.ecosmart_strip_drive_strip` | Frames go out only while this is on |
 | `switch.ecosmart_strip_segment_rainbow` | Shortcut: on runs the Rainbow effect on "Strip (local)" at 60 % brightness |
 | `switch.ecosmart_strip_mix_white_with_colour` | Config. Off (default): turning on colour turns white off, and the reverse |
-| `switch.ecosmart_strip_tx_open_drain` | Config. Kept from the first bench build; this build stays push-pull |
 | `sensor.ecosmart_strip_frames_sent_per_second` | About 39 to 40 while driving |
 | `sensor.ecosmart_strip_link_sniff_bytes_per_second`, `sensor.ecosmart_strip_link_acks_per_second` | The optional GPIO26 listener |
 
