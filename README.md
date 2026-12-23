@@ -273,6 +273,11 @@ library support in [`Expl0dingBanana/aioafero`](https://github.com/Expl0dingBana
 and per-segment read and write over REST (PR #127) merged on 12/15/2026, decoding of pushed slot updates open as
 PR #128. See [`library/`](library/).
 
+## Trademarks
+
+This project is not affiliated with or endorsed by The Home Depot, EcoSmart, Hubspace or Afero. Names are used
+only to identify the hardware.
+
 ## Credits
 
 Teardown, decoding, library patch and local takeover by Ciarán Trevino ([@ciaran-png](https://github.com/ciaran-png)).
