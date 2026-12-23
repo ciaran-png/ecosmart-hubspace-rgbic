@@ -128,7 +128,7 @@ output:
       - lambda: id(strip_drv).set_warm_white(state);
 
 light:
-  # The whole strip, 20 segments. Same name as before, so the entity id stays light.strip_ear_strip_local.
+  # The whole strip, 20 segments.
   - platform: ecosmart_rgbic
     id: strip_local
     output_id: strip_drv
