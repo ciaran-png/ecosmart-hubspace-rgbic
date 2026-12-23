@@ -257,6 +257,8 @@ Notes:
 - [`photos/`](photos/): board photos and close-ups, metadata stripped, setup code painted over.
 - [`scripts/audit_no_secrets.py`](scripts/audit_no_secrets.py): pre-publish check for addresses, ids, setup
   codes, coordinates, home paths, image metadata and raw binaries. It stores none of your values, hashed or not.
+- [`tests/`](tests/): tests for the audit, which also run it on this repository. They need only the standard
+  library (Python 3.11 or newer): `python -m unittest discover -s tests -p "test_*.py"`.
 
 ## Safety
 
