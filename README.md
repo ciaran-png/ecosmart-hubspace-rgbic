@@ -262,8 +262,8 @@ Notes:
 ## Safety
 
 The controller is low voltage, but 24 V sits on the input pads, the electrolytic capacitor and the strip's
-`VCC` pad. A 3.3 V serial adapter that touches it is destroyed. Every measurement in this package is
-listen-only: nothing was written to either chip.
+`VCC` pad. A 3.3 V serial adapter that touches it is destroyed. The teardown measurements were listen-only.
+The takeover sends pixel frames to `U5`; it does not write to either chip's flash.
 
 ## Status
 
