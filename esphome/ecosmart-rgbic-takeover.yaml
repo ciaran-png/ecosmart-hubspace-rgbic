@@ -1,6 +1,7 @@
 # EcoSmart Hubspace RGBIC strip (AL-TP-RGBICTW-1 / AL-HSTL-RGBICTW): drive the strip's LED-driver chip from an ESP32
 # running ESPHome, in place of the Afero radio. Local control, no cloud. STATUS: verified on the strip (ESPHome 2026.7.3,
-# flashed 12/9/2026): colours, effects, four zones, warm and cool white.
+# flashed 12/9/2026): colours, effects, four zones, warm and cool white. CI validates this file with ESPHome 2026.10.0
+# (esphome config only, no build).
 #
 # The link (docs/01-HARDWARE-TEARDOWN.md section 9): 115200 8N1 on U2 Pad 6 (through R10), frames
 #   AF | 01 | len16 (big-endian) | 00 | len bytes | XOR of every byte before

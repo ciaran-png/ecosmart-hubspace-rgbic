@@ -49,7 +49,8 @@ You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacito
      ecosmart: github://ciaran-png/ecosmart-hubspace-rgbic/esphome/ecosmart-rgbic-takeover.yaml@main
    ```
 
-   Put `wifi_ssid`, `wifi_password`, `api_encryption_key` and `ota_password` in your ESPHome `secrets.yaml`.
+   Put `wifi_ssid`, `wifi_password`, `api_encryption_key` and `ota_password` in your ESPHome `secrets.yaml`
+   ([`esphome/secrets.example.yaml`](esphome/secrets.example.yaml) lists them with placeholder values).
 3. Install it to the ESP32 over USB the first time, with the `3.3V` wire out. Later updates go over Wi-Fi. Home Assistant finds the new device by itself and shows it under
    **Settings > Devices & services > Discovered**; click **Add**. You can also start it yourself:
 
@@ -196,8 +197,10 @@ ran with no reboots (Wi-Fi at -36 dBm).
 The ESPHome config ([`esphome/ecosmart-rgbic-takeover.yaml`](esphome/ecosmart-rgbic-takeover.yaml)) uses a small
 local component ([`esphome/components/ecosmart_rgbic/`](esphome/components/ecosmart_rgbic/)) that makes the 20
 segments one ESPHome addressable light. It sends the full 126-byte frame every 25 ms, only while "Drive strip" is on,
-and never waits for an answer. Status: this full-control config runs on the strip (ESPHome 2026.7.3, flashed 12/9/2026): colours, the effects,
-the four zones and both whites are in the demo video at the top. With the device named `ecosmart-strip`, Home Assistant shows:
+and never waits for an answer. Status: this full-control config was flashed to the strip on 12/9/2026 with ESPHome 2026.7.3 and runs
+on it: colours, the effects, the four zones and both whites are in the demo video at the top. An unused "TX open-drain" switch
+has been removed since; that edit was checked with `esphome config` only. CI validates the file with ESPHome 2026.10.0, which
+checks the configuration and does not build or flash it. With the device named `ecosmart-strip`, Home Assistant shows:
 
 | Entity | What it does |
 |---|---|

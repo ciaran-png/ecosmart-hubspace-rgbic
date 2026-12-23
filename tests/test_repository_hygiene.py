@@ -2,7 +2,8 @@
 
 test_privacy_audit.py tests the shared checks with neutral settings. This file
 tests the settings of this repository: the Hubspace patterns, the advertisement
-rule and the exemptions.
+rule and the exemptions. It also checks that the example secrets file matches
+the ESPHome config.
 
 Runs under pytest and under "python -m unittest". Text that the audit rejects
 is put together at run time, so this file stays clean.
@@ -12,6 +13,7 @@ import contextlib
 import importlib.util
 import io
 import pathlib
+import re
 import tempfile
 import unittest
 
@@ -201,6 +203,29 @@ class SettingsTest(unittest.TestCase):
         assert audited == audit.EXTRA_MEDIA_SUFFIXES
         for path in audit.iter_files(ROOT / "media"):
             assert audit.audit_file(path, ROOT) == [], path.name
+
+
+class EsphomeFilesTest(unittest.TestCase):
+    """The example secrets file matches the ESPHome config."""
+
+    CONFIG = ROOT / "esphome" / "ecosmart-rgbic-takeover.yaml"
+    EXAMPLE = ROOT / "esphome" / audit.SECRETS_EXAMPLE_NAME
+
+    def test_example_names_every_secret_of_the_config(self) -> None:
+        """Each !secret of the config has a placeholder, and nothing else is listed."""
+        config = self.CONFIG.read_text(encoding="utf-8")
+        example = self.EXAMPLE.read_text(encoding="utf-8")
+        wanted = set(re.findall(r"!secret\s+([A-Za-z0-9_]+)", config))
+        listed = set(re.findall(r"^([A-Za-z0-9_]+):", example, flags=re.MULTILINE))
+        assert wanted, "the config uses no !secret"
+        assert listed == wanted
+
+    def test_real_secrets_file_is_ignored_by_git(self) -> None:
+        """secrets.yaml and the ESPHome build folder are in .gitignore."""
+        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        assert "*secret*" in ignored
+        assert "!esphome/" + audit.SECRETS_EXAMPLE_NAME in ignored
+        assert ".esphome/" in ignored
 
 
 if __name__ == "__main__":

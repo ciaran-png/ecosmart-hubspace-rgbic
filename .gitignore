@@ -10,6 +10,9 @@
 session.json
 *secret*
 !scripts/audit_no_secrets.py
+!esphome/secrets.example.yaml
+# ESPHome build output
+.esphome/
 .DS_Store
 __pycache__/
 *.pyc
