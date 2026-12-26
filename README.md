@@ -35,10 +35,12 @@ You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacito
 
 [![Open your Home Assistant instance and show the ESPHome add-on.](https://my.home-assistant.io/badges/supervisor_addon.svg)](https://my.home-assistant.io/redirect/supervisor_addon/?addon=5c53de3b_esphome)
 
-1. Unplug the 24 V adapter, then wire it as in the [wiring map](#local-control): header `RST` (#1) to `GND`, ESP32 `GND`
-   to header `GND` (#6), ESP32 `GPIO25` through the 1 kΩ resistor to `U2` Pad 6. For power, header `3.3V` (#7, the square
-   hole) to the ESP32 `3V3` pin, with the capacitor across `3V3` and `GND` (stripe on `GND`). See [Board power](#board-power-no-usb).
-2. In ESPHome, add a new device and paste this. It pulls the whole config and the light component from this repo:
+> [!CAUTION]
+> Unplug the 24 V adapter **and** USB before you touch the board. 24 V sits on the input pads, the large capacitor and
+> the strip's `VCC` pad, and it destroys 3.3 V parts. **Never plug USB into the ESP32 while the header's `3.3V` wire is
+> on it**: two supplies would feed the same rail. See [Safety](#safety).
+
+1. In ESPHome, add a new device and paste this. It pulls the whole config and the light component from this repo:
 
    ```yaml
    substitutions:
@@ -51,12 +53,16 @@ You need any plain ESP32 dev board, a 1 kΩ resistor, a 470 to 1000 µF capacito
 
    Put `wifi_ssid`, `wifi_password`, `api_encryption_key` and `ota_password` in your ESPHome `secrets.yaml`
    ([`esphome/secrets.example.yaml`](esphome/secrets.example.yaml) lists them with placeholder values).
-3. Install it to the ESP32 over USB the first time, with the `3.3V` wire out. Later updates go over Wi-Fi. Home Assistant finds the new device by itself and shows it under
+2. Install it to the ESP32 over USB **with nothing wired to it**, then unplug USB. Later updates go over Wi-Fi.
+3. With the 24 V adapter unplugged, wire it as in the [wiring map](#local-control): header `RST` (#1) to `GND`, ESP32 `GND`
+   to header `GND` (#6), ESP32 `GPIO25` through the 1 kΩ resistor to `U2` Pad 6. For power, header `3.3V` (#7, the square
+   hole) to the ESP32 `3V3` pin, with the capacitor across `3V3` and `GND` (stripe on `GND`). See [Board power](#board-power-no-usb).
+4. Check that USB is unplugged, then plug the 24 V adapter back in. Home Assistant finds the new device by itself and shows it under
    **Settings > Devices & services > Discovered**; click **Add**. You can also start it yourself:
 
    [![Open your Home Assistant instance and start setting up ESPHome.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome)
 
-4. Plug the 24 V adapter back in and turn on the **Drive strip** switch. Nothing is sent to the strip until it is on.
+5. Turn on the **Drive strip** switch. Nothing is sent to the strip until it is on.
 
 ## What this is
 

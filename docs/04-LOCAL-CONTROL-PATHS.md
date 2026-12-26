@@ -40,8 +40,11 @@ Lessons from getting there:
 - Do not call `gpio_set_direction()` on a UART TX pin from a lambda: it re-routes the pad to plain GPIO and the
   UART signal never leaves the chip. The UART driver's own push-pull output is right here.
 - Connect to module `Pad 6` + header holes `RST` and `GND`; solder them for a permanent build (not the tiny 0402/0603 resistors between the chips).
-- Always unplug **both** the 24 V barrel adapter and the ESP32 USB cable while connecting or soldering, then plug USB in first
-  and the 24 V adapter last.
+- Always unplug **both** the 24 V barrel adapter and the ESP32 USB cable while connecting or soldering.
+- Power-up order depends on what feeds the ESP32. On USB power, as in the table above with header `3.3V` (#7) left empty:
+  USB first, the 24 V adapter last. On board power, with a wire from header `3.3V` to the ESP32's `3V3`: the 24 V adapter
+  only, and **never USB while that wire is in**, because two supplies would feed the same rail
+  ([Board power](../README.md#board-power-no-usb)).
 
 ## Route B: drive the strip directly
 

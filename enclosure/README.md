@@ -46,12 +46,12 @@ A single-plate, zero-fastener snap-fit enclosure (`84.4 × 133.8 × 32.5 mm` clo
 
 ## Assembly & Minimal-Solder Hookup
 
-1. **Flash the ESP32 over USB first** ([`../esphome/ecosmart-rgbic-takeover.yaml`](../esphome/ecosmart-rgbic-takeover.yaml)) before connecting the `3.3V` power lead.
-2. **Crack open the stock plastic EcoSmart shell** and lift out the bare green controller PCB with its factory 24 V input cord and 5-wire LED output whip still soldered on.
+1. **Flash the ESP32 over USB first** ([`../esphome/ecosmart-rgbic-takeover.yaml`](../esphome/ecosmart-rgbic-takeover.yaml)) before connecting the `3.3V` power lead, then unplug USB for good: never plug it in while the `3.3V` lead is on the ESP32.
+2. **Unplug the 24 V adapter, open the stock plastic EcoSmart shell** and lift out the bare green controller PCB with its factory 24 V input cord and 5-wire LED output whip still soldered on.
 3. **Solder 4 leads on the EcoSmart PCB** (cut two female-to-female DuPont jumpers in half and strip/tin the cut ends):
-   - ** header `#7` (`3.3V`, square pad)** → female DuPont socket onto ESP32 **`3V3`** (`Left Pin 1`)
-   - ** header `#6` (`GND`)** → female DuPont socket onto ESP32 **`GND`** (`Right Pin 1`)
-   - ** header `#1` (`RST`)** → female DuPont socket onto ESP32 **`GND`** (`Left Pin 14`, holds the onboard Afero ESP32 cleanly in reset with zero wire Y-splices)
+   - **Header `#7` (`3.3V`, square pad)** → female DuPont socket onto ESP32 **`3V3`** (`Left Pin 1`)
+   - **Header `#6` (`GND`)** → female DuPont socket onto ESP32 **`GND`** (`Right Pin 1`)
+   - **Header `#1` (`RST`)** → female DuPont socket onto ESP32 **`GND`** (`Left Pin 14`, holds the onboard Afero ESP32 cleanly in reset with zero wire Y-splices)
    - **`U2` Pad 6 (`TX1`)** → series **`1 kΩ` resistor** (heat-shrunk inline) → female DuPont socket onto ESP32 **`GPIO25`** (`Left Pin 9`)
 4. **Decoupling capacitor (`1000 µF`, ≥ 6.3 V electrolytic) & strain insulation:** insulate the inline `1 kΩ` resistor leads with heat-shrink or electrical tape, tie the capacitor across `3V3` and `GND` (stripe on `GND`) and lay the capacitor body horizontally into the **Bay 2** center cradle. A small dab of hot glue on the underside of the `3V3`/`GND` and `RST` connections keeps them from shifting when tucking the service loop.
 5. **Seat both boards & snap the lid:**
