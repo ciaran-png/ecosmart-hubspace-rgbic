@@ -12,10 +12,10 @@ that pull request was closed and the work was split into three smaller ones:
 |---|---|---|
 | [#126](https://github.com/Expl0dingBanana/aioafero/pull/126) | Switching between the slots (`Light.color_individual`, `activate_color_sequence_v2`) and the device fixture | Merged 12/15/2026 |
 | [#127](https://github.com/Expl0dingBanana/aioafero/pull/127) | Reading and writing slot contents over REST (`Light.color_sequence_v2`, `set_color_sequence_v2`) | Merged 12/15/2026 |
-| [#128](https://github.com/Expl0dingBanana/aioafero/pull/128) | Decoding pushed (Conclave) slot updates from the raw 152-byte form | Open |
+| [#128](https://github.com/Expl0dingBanana/aioafero/pull/128) | Decoding pushed (Conclave) slot updates from the raw 152-byte form | Merged 12/24/2026 |
 
-The merged parts are on `aioafero` `main` under version 9.6.0 in its changelog; the latest release on 12/22/2026
-was still 9.5.0. The patch in this folder is the original single-PR form, kept as the record of what was tested
+All three are in `aioafero` 9.6.0, released 12/24/2026. The Hubspace integration for Home Assistant (8.5.0) still
+requires 9.5.0, so they are not in Home Assistant yet. The patch in this folder is the original single-PR form, kept as the record of what was tested
 here. The upstream version differs where the review asked for it: `build_color_sequence_v2_frames` and
 `encode_color_sequence_v2` were dropped, and `set_color_sequence_v2` takes the colour tuples directly. On an
 `aioafero` that already has these parts, use it as it is and do not apply this patch.

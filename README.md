@@ -86,12 +86,12 @@ per-segment patterns, working library code for those patterns, and a verified ro
   one per segment. Decoded and verified on a real strip; doc 03 lists what is still open.
 - **The radio-to-LED link, decoded.** The ESP32 radio computes every effect and streams checksummed frames of
   per-segment `R G B` plus two white values to a second chip, `U5`, at 115200 baud (measured).
-- **Library support, two of three parts merged upstream.** The patch for `aioafero`, the library under the Hubspace
+- **Library support, merged upstream.** The patch for `aioafero`, the library under the Hubspace
   Home Assistant integration, went upstream in three pull requests. Switching between the pattern slots
   ([PR #126](https://github.com/Expl0dingBanana/aioafero/pull/126)) and reading and writing their per-segment contents
-  over REST ([PR #127](https://github.com/Expl0dingBanana/aioafero/pull/127)) were merged on 12/15/2026. Decoding
-  pushed slot updates is open as [PR #128](https://github.com/Expl0dingBanana/aioafero/pull/128). The single patch in
-  `library/` passed 1129 tests on the patched clone and 14 of 14 live checks on a real strip.
+  over REST ([PR #127](https://github.com/Expl0dingBanana/aioafero/pull/127)) were merged on 12/15/2026, decoding
+  pushed slot updates ([PR #128](https://github.com/Expl0dingBanana/aioafero/pull/128)) on 12/24/2026. All three are in
+  `aioafero` 9.6.0. The single patch in `library/` passed 1129 tests on the patched clone and 14 of 14 live checks on a real strip.
 - **The radio chip, identified.** An Espressif ESP32 running Afero's firmware with flash encryption enabled,
   read from its own boot log on an unpopulated 7-hole debug header.
 
@@ -242,7 +242,7 @@ Notes:
 | Is mains inside the box? | No. 24 V DC from a separate adapter | doc 01 |
 | How many segments? | 20, each with RGB plus warm and cool white | doc 03 |
 | Per-segment format? | 152 bytes per pattern slot: 12-byte header (effects, speeds, Trail, Remix) + 20 frames of `R G B brightness cct_lo cct_hi whiteBrightness`. Fully decoded and verified | doc 03 |
-| Does Home Assistant's library support it? | Not in `aioafero` 9.5.0. Merged upstream on 12/15/2026, after that release: slot switching ([PR #126](https://github.com/Expl0dingBanana/aioafero/pull/126)) and per-segment read and write over REST ([PR #127](https://github.com/Expl0dingBanana/aioafero/pull/127)). Open: decoding pushed slot updates ([PR #128](https://github.com/Expl0dingBanana/aioafero/pull/128)). The original single patch (`library/`): 1129 tests pass, 14 of 14 live checks on a real strip | `library/` |
+| Does Home Assistant's library support it? | Yes, from `aioafero` 9.6.0 (12/24/2026): slot switching ([PR #126](https://github.com/Expl0dingBanana/aioafero/pull/126)), per-segment read and write over REST ([PR #127](https://github.com/Expl0dingBanana/aioafero/pull/127)) and decoding pushed slot updates ([PR #128](https://github.com/Expl0dingBanana/aioafero/pull/128)). The Hubspace integration 8.5.0 still uses 9.5.0, so Home Assistant does not have it yet. The original single patch (`library/`): 1129 tests pass, 14 of 14 live checks on a real strip | `library/` |
 | Are the `RX`/`TX` pads the link? | No. They are silent at power-on and during writes (measured) | doc 01 |
 | Can it be controlled locally over Bluetooth? | No. The radio advertises (`0x02D2`) only during the ~6 s boot window before Wi-Fi connects and exposes one GATT service (`7a5a0068-...`). Bluetooth control needs a session ticket issued by the cloud and an encrypted session, so it is not a local-control route | doc 04 |
 | Local control? | **Verified end-to-end (jumper wires on the bench):** an ESPHome ESP32 on `U2` Pad 6 (`TX1`), with the Afero radio held in reset (`RST` → `GND`), drives all 20 RGB segments plus both Warm and Cool White channels cleanly at ~39 fps from Home Assistant with zero cloud | doc 04, `esphome/` |
@@ -279,9 +279,8 @@ The takeover sends pixel frames to `U5`; it does not write to either chip's flas
 
 Hardware teardown, `color-sequence-v2` 152-byte codec, factory CCT mixing table (`Attr 501`), and wired
 ESPHome local takeover (`U2` Pad 6 + `RST` → `GND`) verified on live hardware, December 2026. Upstream
-library support in [`Expl0dingBanana/aioafero`](https://github.com/Expl0dingBanana/aioafero): slot switching (PR #126)
-and per-segment read and write over REST (PR #127) merged on 12/15/2026, decoding of pushed slot updates open as
-PR #128. See [`library/`](library/).
+library support is in [`Expl0dingBanana/aioafero`](https://github.com/Expl0dingBanana/aioafero) 9.6.0: slot switching
+(PR #126), per-segment read and write over REST (PR #127) and decoding of pushed slot updates (PR #128). See [`library/`](library/).
 
 ## Trademarks
 

@@ -79,5 +79,5 @@ on the real strip. It needs the internet and a Hubspace account, which is what r
 2. Done: the radio's start-up traffic is only the same pixel frames.
 3. Done & verified (jumper wires on the bench): ESPHome drives all 20 RGB segments + Warm (`p[4]`) and Cool (`p[5]`) white channels cleanly at ~39 fps with the radio held in reset.
 4. Route B stays an optional standalone fallback if you ever discard the controller box.
-5. Route D: per-segment cloud control for stock strips is merged in `aioafero` (PRs #126 and #127, 12/15/2026);
-   decoding of pushed slot updates is open as PR #128. See [`../library/`](../library/).
+5. Route D: per-segment cloud control for stock strips is in `aioafero` 9.6.0 (PRs #126, #127 and #128,
+   released 12/24/2026). See [`../library/`](../library/).
