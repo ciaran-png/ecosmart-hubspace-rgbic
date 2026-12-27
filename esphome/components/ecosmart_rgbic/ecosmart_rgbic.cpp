@@ -6,6 +6,9 @@ namespace esphome::ecosmart_rgbic {
 static const char *const TAG = "ecosmart_rgbic";
 
 void EcoSmartRGBICLight::setup() {
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  this->accessor_ = &this->buffer_accessor_;
+#endif
   // Fixed header: start byte, type 0x01 (pixel data), payload length 120 big-endian, one zero byte.
   this->frame_[0] = 0xAF;
   this->frame_[1] = 0x01;
@@ -38,11 +41,13 @@ void EcoSmartRGBICLight::send_frame_() {
   this->frames_sent_++;
 }
 
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)
 light::ESPColorView EcoSmartRGBICLight::get_view_internal(int32_t index) const {
   // The buffer holds the final bytes (brightness and correction already applied by the view).
   return {&this->rgb_[index * 3 + 0], &this->rgb_[index * 3 + 1], &this->rgb_[index * 3 + 2], nullptr,
           &this->effect_data_[index], &this->correction_};
 }
+#endif
 
 void EcoSmartRGBICLight::dump_config() {
   ESP_LOGCONFIG(TAG,

@@ -9,6 +9,7 @@
 #include "esphome/components/light/addressable_light.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/version.h"
 
 namespace esphome::ecosmart_rgbic {
 
@@ -53,7 +54,9 @@ class EcoSmartRGBICLight final : public light::AddressableLight, public uart::UA
   }
 
  protected:
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)
   light::ESPColorView get_view_internal(int32_t index) const override;
+#endif
   void send_frame_();
   static uint8_t to_byte_(float level) {
     if (!(level > 0.0f))
@@ -66,6 +69,11 @@ class EcoSmartRGBICLight final : public light::AddressableLight, public uart::UA
   // Fixed buffers: no allocation, so no view can ever point at a null buffer.
   mutable uint8_t rgb_[NUM_SEGMENTS * 3]{};
   mutable uint8_t effect_data_[NUM_SEGMENTS]{};
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  // ESPHome 2026.11.0 replaced get_view_internal() with a colour accessor over the same buffers.
+  light::CorrectedBufferColorAccessor buffer_accessor_{this->rgb_, this->effect_data_, light::ChannelColors(0, 1, 2),
+                                                       &this->correction_};
+#endif
   uint8_t frame_[FRAME_SIZE]{};
   uint32_t frame_interval_{25};
   uint32_t frames_sent_{0};
