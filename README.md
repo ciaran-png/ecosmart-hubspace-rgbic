@@ -205,8 +205,8 @@ local component ([`esphome/components/ecosmart_rgbic/`](esphome/components/ecosm
 segments one ESPHome addressable light. It sends the full 126-byte frame every 25 ms, only while "Drive strip" is on,
 and never waits for an answer. Status: this full-control config was flashed to the strip on 12/9/2026 with ESPHome 2026.7.3 and runs
 on it: colours, the effects, the four zones and both whites are in the demo video at the top. An unused "TX open-drain" switch
-has been removed since; that edit was checked with `esphome config` only. CI validates the file with ESPHome 2026.10.0, which
-checks the configuration and does not build or flash it. With the device named `ecosmart-strip`, Home Assistant shows:
+has been removed since; that edit was checked with `esphome config` only. CI validates the file with ESPHome 2026.10.0
+and builds it with ESPHome 2026.12.2; it does not flash it. With the device named `ecosmart-strip`, Home Assistant shows:
 
 | Entity | What it does |
 |---|---|

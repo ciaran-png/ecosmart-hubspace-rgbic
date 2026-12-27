@@ -40,3 +40,32 @@ jobs:
       # GitHub, as a device built from the README does.
       - name: Validate the ESPHome config
         run: esphome config esphome/ecosmart-rgbic-takeover.yaml
+
+  esphome-compile:
+    name: ESPHome build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install esphome==2026.12.2
+      - name: Use the placeholder secrets
+        run: cp esphome/secrets.example.yaml esphome/secrets.yaml
+      # Build the component of the commit under test, not the one on the main branch.
+      - name: Take the light component from this checkout
+        run: |
+          config=esphome/ecosmart-rgbic-takeover.yaml
+          sed -i \
+            -e 's|type: git$|type: local|' \
+            -e '/url: https:.*ecosmart-hubspace-rgbic$/d' \
+            -e '/^      ref: main$/d' \
+            -e 's|path: esphome/components$|path: components|' \
+            "$config"
+          git diff "$config"
+          grep -q 'type: local$' "$config"
+          grep -q 'path: components$' "$config"
+      # "esphome config" does not look at the C++, so only a build shows that it still compiles.
+      - name: Build the firmware
+        run: esphome compile esphome/ecosmart-rgbic-takeover.yaml
